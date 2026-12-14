@@ -51,3 +51,8 @@ python3 run.py
 cd tabcraft
 pytest -v
 ```
+
+## 无 GPU 服务器生产部署（阿里云函数计算 FC GPU 方案）
+
+如果线上主站服务器没有 GPU，可将 **Meta Demucs 6 轨分轨** 拆分到阿里云函数计算 **FC 3.0 GPU**（没人用时自动缩容到 `0`，几乎零待机成本），无 GPU 主站无需安装 `torch` 与 `demucs`。完整图文配置见 [deploy/DEPLOY_ALIYUN_FC.md](deploy/DEPLOY_ALIYUN_FC.md)。
+

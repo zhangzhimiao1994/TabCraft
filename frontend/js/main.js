@@ -173,11 +173,13 @@ function syncDemucsBadgeAndControls() {
 
   if (state.demucsAvailable) {
     const devLabel =
-      state.demucsDevice === "cuda"
-        ? "CUDA GPU 加速"
-        : state.demucsDevice === "mps"
-          ? "Apple MPS 加速"
-          : "CPU 就绪";
+      state.demucsDevice === "remote-gpu"
+        ? "云端 GPU 加速"
+        : state.demucsDevice === "cuda"
+          ? "CUDA GPU 加速"
+          : state.demucsDevice === "mps"
+            ? "Apple MPS 加速"
+            : "CPU 就绪";
     badge.textContent = `htdemucs_6s · ${devLabel}`;
     badge.classList.add("ready");
     chk.disabled = false;

@@ -36,8 +36,8 @@ from backend.models import (
 from backend.music_analysis import analyze_music
 from backend.stem_separator import (
     VALID_STEM_FILES,
-    DemucsStemSeparator,
     _resample_stereo,
+    create_stem_separator,
 )
 from backend.transcriber_ai import BasicPitchONNXTranscriber
 from backend.transcriber_dsp import DSPTranscriber, merge_hybrid_notes
@@ -54,7 +54,7 @@ TRANSCRIBABLE_STEMS = {"guitar", "vocals", "bass", "piano", "accompaniment", "ot
 store = JobStore(DATA_DIR)
 ai_transcriber = BasicPitchONNXTranscriber()
 dsp_transcriber = DSPTranscriber()
-stem_separator = DemucsStemSeparator()
+stem_separator = create_stem_separator()
 _demo_catalog: list[DemoTrackInfo] = []
 
 
@@ -170,6 +170,7 @@ def health_check() -> dict:
             "stem_separator_demucs": stem_separator.is_available(),
         },
         "demucs_model": stem_separator.MODEL_NAME,
+        "demucs_backend": getattr(stem_separator, "backend_type", "local"),
         "torch_device": stem_separator.get_device(),
         "instruments": list(INSTRUMENTS.keys()),
     }

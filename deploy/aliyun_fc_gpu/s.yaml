@@ -1,0 +1,52 @@
+edition: 3.0.0
+name: tabcraft-demucs-gpu
+access: default
+
+vars:
+  region: cn-hangzhou
+
+resources:
+  tabcraft_demucs_gpu:
+    component: fc3
+    props:
+      region: ${vars.region}
+      functionName: tabcraft-demucs-gpu
+      description: TabCraft Meta Demucs htdemucs_6s 6-stem AI separation worker
+      runtime: custom-container
+      cpu: 4
+      memorySize: 16384
+      diskSize: 10240
+      timeout: 300
+      instanceConcurrency: 1
+      # Set minInstances: 0 for true scale-to-zero (0 idle cost when unused)
+      minInstances: 0
+      gpuConfig:
+        gpuMemorySize: 16384
+        # fc.gpu.tesla.1 = NVIDIA T4 16G (recommended lowest cost);
+        # Or fc.gpu.ada.1 / fc.gpu.ampere.1 depending on region stock
+        gpuType: fc.gpu.tesla.1
+      customContainerConfig:
+        # Replace with your Aliyun ACR image URI (same region recommended)
+        image: registry.cn-hangzhou.aliyuncs.com/<your-namespace>/tabcraft-demucs-gpu:v1
+        port: 9000
+        healthCheckConfig:
+          httpGetUrl: /health
+          initialDelaySeconds: 2
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 6
+      instanceLifecycleConfig:
+        initializer:
+          handler: POST /initialize
+          timeout: 60
+      environmentVariables:
+        DEMUCS_API_TOKEN: ${env('DEMUCS_API_TOKEN')}
+      triggers:
+        - triggerName: http-trigger
+          triggerType: http
+          triggerConfig:
+            # Protected by Bearer DEMUCS_API_TOKEN inside fc_app.py
+            authType: anonymous
+            methods:
+              - GET
+              - POST
