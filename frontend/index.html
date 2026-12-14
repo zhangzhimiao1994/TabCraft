@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>弦谱工坊 TabCraft — AI 智能扒谱与多乐器制谱工作室</title>
+  <meta name="description" content="上传歌曲，通过 AI 神经网络（Basic Pitch）与 DSP 频谱解析自动扒谱，生成吉他六线谱、尤克里里四线谱、贝斯谱、卡林巴拇指琴谱及简谱，支持同步试听、指法编辑与导出。" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="6" fill="#1E1B18" />
+          <line x1="8" y1="9" x2="24" y2="9" stroke="#F6F3EC" stroke-width="1.4" />
+          <line x1="8" y1="14" x2="24" y2="14" stroke="#F6F3EC" stroke-width="1.4" />
+          <line x1="8" y1="19" x2="24" y2="19" stroke="#F6F3EC" stroke-width="1.4" />
+          <line x1="8" y1="24" x2="24" y2="24" stroke="#F6F3EC" stroke-width="1.4" />
+          <circle cx="14" cy="14" r="3.1" fill="#C2572A" />
+          <circle cx="20" cy="19" r="3.1" fill="#2B6E5C" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">弦谱工坊</span>
+          <span class="brand-sub">TabCraft Studio</span>
+        </div>
+      </div>
+
+      <div id="header-track-summary" class="header-track-summary hidden">
+        <span id="header-track-title" class="track-name-chip"></span>
+        <span id="header-track-meta" class="track-meta-chip"></span>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-new-track" type="button" class="btn btn-secondary hidden">
+          上传新曲
+        </button>
+        <div id="export-dropdown-wrap" class="dropdown hidden">
+          <button id="btn-export-toggle" type="button" class="btn btn-primary" aria-expanded="false">
+            导出乐谱 ▾
+          </button>
+          <div id="export-menu" class="dropdown-menu hidden" role="menu">
+            <button type="button" class="dropdown-item" data-export="musicxml" role="menuitem">
+              <strong>MusicXML (.musicxml)</strong>
+              <span>兼容 Guitar Pro / MuseScore</span>
+            </button>
+            <button type="button" class="dropdown-item" data-export="mid" role="menuitem">
+              <strong>标准 MIDI (.mid)</strong>
+              <span>多轨音符与速度信息</span>
+            </button>
+            <button type="button" class="dropdown-item" data-export="txt" role="menuitem">
+              <strong>纯文本 TAB (.txt)</strong>
+              <span>对齐六线谱 / 四线谱文本</span>
+            </button>
+            <hr class="menu-divider" />
+            <button id="btn-print-score" type="button" class="dropdown-item" role="menuitem">
+              <strong>打印 / 导出 PDF</strong>
+              <span>自动排版为干净乐谱纸张</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- STAGE 1: UPLOAD & SETUP -->
+    <section id="setup-section" class="setup-section" aria-label="上传与扒谱设置">
+      <div class="hero-intro">
+        <h1>上传一首歌，即刻生成可演奏的乐器谱</h1>
+        <p class="hero-desc">
+          可选 Meta Demucs (htdemucs_6s) 6轨 AI 音源分离去除人声与鼓组，再结合 Spotify Basic Pitch 神经网络与 Librosa 频谱分析，由指板算法编排顺手把位。
+        </p>
+      </div>
+
+      <div class="setup-grid">
+        <!-- Left column: Upload + Demos + Trim -->
+        <div class="setup-panel">
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="拖拽或点击上传音频文件">
+            <input
+              id="audio-file-input"
+              type="file"
+              accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac,.webm"
+              class="visually-hidden"
+            />
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M9 18V5l12-2v13" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            </div>
+            <p class="dropzone-title">拖拽音频文件到这里，或 <span class="link-accent">浏览本地文件</span></p>
+            <p class="dropzone-hint">支持 MP3 · WAV · FLAC · M4A · OGG · AAC（最大 50 MB，最长 5 分钟）</p>
+            <div id="selected-file-banner" class="selected-file-banner hidden">
+              <span id="selected-source-label"></span>
+              <button id="btn-clear-source" type="button" class="btn-icon-clear" title="清除选择">✕</button>
+            </div>
+          </div>
+
+          <!-- Waveform & Trim -->
+          <div id="trim-panel" class="trim-panel hidden">
+            <div class="trim-header">
+              <span class="trim-title">片段试听与裁剪（可选）</span>
+              <div class="trim-controls">
+                <button id="btn-preview-source" type="button" class="btn btn-sm btn-secondary">▶ 试听原曲</button>
+                <span id="trim-time-readout" class="mono-readout">00:00 — 00:00</span>
+              </div>
+            </div>
+            <div class="waveform-wrap">
+              <canvas id="setup-waveform-canvas" width="640" height="86"></canvas>
+            </div>
+            <div class="trim-sliders">
+              <label class="trim-field">
+                <span>起点 (秒)</span>
+                <input id="trim-start-input" type="range" min="0" max="15" step="0.5" value="0" />
+              </label>
+              <label class="trim-field">
+                <span>终点 (秒)</span>
+                <input id="trim-end-input" type="range" min="1" max="15" step="0.5" value="15" />
+              </label>
+            </div>
+          </div>
+
+          <div class="demos-block">
+            <div class="section-label-row">
+              <h2>内置真实声学示例（一键体验）</h2>
+              <span class="section-note">真实物理拨弦合成音频，走完整 AI / DSP 扒谱管线</span>
+            </div>
+            <div id="demo-list" class="demo-list"></div>
+          </div>
+        </div>
+
+        <!-- Right column: Engine, Instrument, Mode, Start -->
+        <div class="setup-panel setup-config-panel">
+          <div class="config-group">
+            <label class="config-label">1. 选择目标乐器</label>
+            <div id="setup-instrument-grid" class="instrument-cards">
+              <button type="button" class="inst-card active" data-instrument="guitar">
+                <span class="inst-title">吉他 (6弦)</span>
+                <span class="inst-sub">六线谱 · 指弹 / 弹唱</span>
+              </button>
+              <button type="button" class="inst-card" data-instrument="ukulele">
+                <span class="inst-title">尤克里里 (4弦)</span>
+                <span class="inst-sub">四线谱 · High-G / Low-G</span>
+              </button>
+              <button type="button" class="inst-card" data-instrument="bass">
+                <span class="inst-title">电贝斯 (4弦)</span>
+                <span class="inst-sub">低音谱 · 根音律动</span>
+              </button>
+              <button type="button" class="inst-card" data-instrument="kalimba">
+                <span class="inst-title">卡林巴 (17键)</span>
+                <span class="inst-sub">C调音键 · 左右拇指</span>
+              </button>
+              <button type="button" class="inst-card" data-instrument="jianpu">
+                <span class="inst-title">简谱 / 钢琴</span>
+                <span class="inst-sub">数字简谱 · 音高总览</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <label class="config-label">2. 编谱风格</label>
+            <div id="setup-mode-group" class="segmented-control">
+              <button type="button" class="seg-btn active" data-mode="fingerstyle">指弹独奏</button>
+              <button type="button" class="seg-btn" data-mode="chords">弹唱和弦</button>
+              <button type="button" class="seg-btn" data-mode="melody">主旋律单音</button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <label class="config-label">3. 扒谱解析引擎</label>
+            <div id="setup-engine-group" class="engine-options">
+              <label class="engine-option active">
+                <input type="radio" name="engine" value="ai" checked />
+                <div>
+                  <strong>AI 神经网络 (Basic Pitch)</strong>
+                  <span>擅长复调与多声部吉他/钢琴织体识别</span>
+                </div>
+              </label>
+              <label class="engine-option">
+                <input type="radio" name="engine" value="dsp" />
+                <div>
+                  <strong>DSP 频谱解析 (Librosa CQT + pYIN)</strong>
+                  <span>纯数字信号处理，主旋律音高清晰稳定</span>
+                </div>
+              </label>
+              <label class="engine-option">
+                <input type="radio" name="engine" value="hybrid" />
+                <div>
+                  <strong>AI + DSP 混合增强</strong>
+                  <span>融合神经网络复调与 pYIN 主旋律追踪</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <label class="config-label">4. AI 6轨音源分离 (Meta Demucs htdemucs_6s)</label>
+            <label class="demucs-toggle-card">
+              <input id="chk-demucs" type="checkbox" />
+              <div class="demucs-toggle-body">
+                <div class="demucs-title-row">
+                  <strong>启用完整歌曲 AI 6轨分离</strong>
+                  <span id="demucs-status-badge" class="demucs-badge">检测中...</span>
+                </div>
+                <span class="demucs-desc">自动分离 吉他 / 人声 / 贝斯 / 钢琴 / 鼓组 / 其他，滤除鼓声与杂音后再扒谱（工作台可免重算切换分轨）</span>
+              </div>
+            </label>
+            <div id="setup-stem-wrap" class="setup-stem-wrap hidden">
+              <div class="stem-picker-caption">优先扒取分轨：</div>
+              <div id="setup-stem-group" class="stem-selector-grid">
+                <button type="button" class="stem-chip-btn active" data-stem="guitar">吉他</button>
+                <button type="button" class="stem-chip-btn" data-stem="vocals">人声主旋律</button>
+                <button type="button" class="stem-chip-btn" data-stem="bass">贝斯</button>
+                <button type="button" class="stem-chip-btn" data-stem="piano">钢琴</button>
+                <button type="button" class="stem-chip-btn" data-stem="accompaniment">纯伴奏</button>
+                <button type="button" class="stem-chip-btn" data-stem="other">其他乐器</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cta-wrap">
+            <button id="btn-transcribe" type="button" class="btn btn-primary btn-lg" disabled>
+              开始智能扒谱
+            </button>
+            <p id="setup-status-note" class="setup-status-note">请先上传音频文件，或点击左侧任意示例曲目</p>
+          </div>
+
+          <div id="progress-panel" class="progress-panel hidden" aria-live="polite">
+            <div class="progress-top">
+              <span id="progress-stage-label">正在解码音频...</span>
+              <span id="progress-percent" class="mono-readout">15%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill" style="width: 15%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: SCORE WORKSTATION -->
+    <section id="workstation-section" class="workstation-section hidden" aria-label="乐谱工作台">
+      <!-- Sticky Playback & Arrangement Toolbar -->
+      <div class="control-bar">
+        <div class="control-row transport-row">
+          <div class="transport-group">
+            <button id="btn-play" type="button" class="btn btn-primary btn-play" title="播放 / 暂停 (空格键)">
+              ▶ 播放
+            </button>
+            <button id="btn-stop" type="button" class="btn btn-secondary" title="停止并回到开头">
+              ■ 停止
+            </button>
+            <span id="time-readout" class="mono-readout time-readout">01 小节 · 00:00.0</span>
+          </div>
+
+          <div class="mixer-group">
+            <label class="mixer-slider-item" title="原曲音频音量">
+              <button id="btn-mute-original" type="button" class="btn-mini-toggle active">原曲</button>
+              <input id="vol-original" type="range" min="0" max="1" step="0.05" value="0.45" />
+            </label>
+            <label class="mixer-slider-item" title="乐谱合成乐器音量">
+              <button id="btn-mute-synth" type="button" class="btn-mini-toggle active">合成谱音</button>
+              <input id="vol-synth" type="range" min="0" max="1" step="0.05" value="0.90" />
+            </label>
+            <label class="inline-select">
+              <span>倍速</span>
+              <select id="speed-select">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.25">1.25x</option>
+              </select>
+            </label>
+            <button id="btn-loop" type="button" class="btn btn-sm btn-secondary" aria-pressed="false">
+              循环: 关
+            </button>
+          </div>
+        </div>
+
+        <div class="control-row arrange-row">
+          <div id="ws-instrument-tabs" class="instrument-tabs" role="tablist" aria-label="切换乐器谱">
+            <button type="button" class="tab-pill active" data-instrument="guitar" role="tab">吉他</button>
+            <button type="button" class="tab-pill" data-instrument="ukulele" role="tab">尤克里里</button>
+            <button type="button" class="tab-pill" data-instrument="bass" role="tab">贝斯</button>
+            <button type="button" class="tab-pill" data-instrument="kalimba" role="tab">卡林巴</button>
+            <button type="button" class="tab-pill" data-instrument="jianpu" role="tab">简谱/钢琴</button>
+          </div>
+
+          <div class="arrange-params">
+            <label class="inline-select">
+              <span>调弦</span>
+              <select id="ws-tuning-select"></select>
+            </label>
+
+            <div id="ws-mode-group" class="segmented-control segmented-sm">
+              <button type="button" class="seg-btn active" data-mode="fingerstyle">指弹</button>
+              <button type="button" class="seg-btn" data-mode="chords">弹唱</button>
+              <button type="button" class="seg-btn" data-mode="melody">旋律</button>
+            </div>
+
+            <div id="ws-capo-wrap" class="capo-control">
+              <label class="inline-select">
+                <span>Capo</span>
+                <select id="ws-capo-select">
+                  <option value="0">0 (原调)</option>
+                  <option value="1">1 品</option>
+                  <option value="2">2 品</option>
+                  <option value="3">3 品</option>
+                  <option value="4">4 品</option>
+                  <option value="5">5 品</option>
+                  <option value="6">6 品</option>
+                  <option value="7">7 品</option>
+                </select>
+              </label>
+              <button id="btn-apply-capo" type="button" class="btn-capo-rec hidden"></button>
+            </div>
+
+            <div class="transpose-control" title="移调 (半音)">
+              <span class="param-caption">移调</span>
+              <button id="btn-transpose-down" type="button" class="btn-step">−</button>
+              <span id="transpose-value" class="mono-readout">0</span>
+              <button id="btn-transpose-up" type="button" class="btn-step">+</button>
+            </div>
+
+            <div class="advanced-wrap">
+              <button id="btn-advanced-toggle" type="button" class="btn btn-sm btn-secondary">
+                微调 ⚙
+              </button>
+              <div id="advanced-popover" class="popover-panel hidden">
+                <div class="pop-row">
+                  <label>节奏量化精度</label>
+                  <select id="adv-quantize-select">
+                    <option value="1/8" selected>八分音符 (1/8)</option>
+                    <option value="1/16">十六分音符 (1/16)</option>
+                  </select>
+                </div>
+                <div class="pop-row">
+                  <label>识别灵敏度: <span id="adv-sens-val" class="mono-readout">0.50</span></label>
+                  <input id="adv-sens-input" type="range" min="0.1" max="0.9" step="0.05" value="0.5" />
+                </div>
+                <div class="pop-row">
+                  <label>同时最大声部数: <span id="adv-poly-val" class="mono-readout">4</span></label>
+                  <input id="adv-poly-input" type="range" min="1" max="6" step="1" value="4" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Demucs AI Stem Switcher Bar -->
+      <div id="stem-bar" class="stem-bar hidden" aria-label="AI 6轨音轨切换"></div>
+
+      <!-- Engraved Sheet Paper -->
+      <article id="score-sheet" class="score-sheet">
+        <div class="sheet-header">
+          <div class="sheet-title-block">
+            <h2 id="sheet-title" class="sheet-title">未命名乐谱</h2>
+            <p id="sheet-subtitle" class="sheet-subtitle"></p>
+          </div>
+          <div id="sheet-badges" class="sheet-badges"></div>
+        </div>
+
+        <div id="capo-hint-banner" class="capo-hint-banner hidden"></div>
+
+        <!-- Chord Fingering Boxes -->
+        <div id="chord-diagrams-section" class="chord-diagrams-section hidden">
+          <div class="strip-header">
+            <h3>和弦指法图（点击可扫弦试听）</h3>
+          </div>
+          <div id="chord-strip" class="chord-strip"></div>
+        </div>
+
+        <!-- View Switcher -->
+        <div class="sheet-toolbar">
+          <div id="score-view-tabs" class="segmented-control segmented-sm">
+            <button type="button" class="seg-btn active" data-view="svg">矢量交互乐谱</button>
+            <button type="button" class="seg-btn" data-view="chordsheet">弹唱和弦谱</button>
+            <button type="button" class="seg-btn" data-view="ascii">纯文本 ASCII</button>
+          </div>
+          <div class="sheet-legend">
+            <span class="legend-dot legend-melody"></span> 主旋律
+            <span class="legend-dot legend-bass"></span> 低音 / 根音
+            <span class="legend-dot legend-harmony"></span> 和声 / 扫弦
+            <span class="legend-tip">（点击乐谱中的音符可试听与切换把位）</span>
+          </div>
+        </div>
+
+        <!-- Main Render Containers -->
+        <div id="svg-score-container" class="score-render-area"></div>
+        <div id="chordsheet-container" class="chordsheet-area hidden"></div>
+        <div id="ascii-container" class="ascii-area hidden">
+          <div class="ascii-actions">
+            <button id="btn-copy-ascii" type="button" class="btn btn-sm btn-secondary">复制文本谱</button>
+          </div>
+          <pre id="ascii-pre" class="ascii-pre"></pre>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Floating Note Fingering Inspector -->
+  <div id="note-popover" class="note-popover hidden" role="dialog" aria-label="音符把位编辑">
+    <div class="note-pop-header">
+      <div>
+        <strong id="pop-note-name">C4</strong>
+        <span id="pop-note-meta" class="pop-meta"></span>
+      </div>
+      <button id="pop-close-btn" type="button" class="btn-icon-clear" aria-label="关闭">✕</button>
+    </div>
+    <div id="pop-alts-section" class="pop-alts-section">
+      <div class="pop-sub-label">可选把位（点击切换）：</div>
+      <div id="pop-alts-list" class="pop-alts-list"></div>
+    </div>
+    <div class="pop-footer">
+      <button id="pop-audition-btn" type="button" class="btn btn-sm btn-secondary">♪ 试听单音</button>
+      <button id="pop-delete-btn" type="button" class="btn btn-sm btn-danger">删除音符</button>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
