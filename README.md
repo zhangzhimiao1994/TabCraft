@@ -28,8 +28,8 @@
 ## 本地运行
 
 ```bash
-git clone https://github.com/zhangzhimiao1994/tabcraft.git
-cd tabcraft
+git clone https://github.com/zhangzhimiao1994/TabCraft.git
+cd TabCraft
 
 # 1. 安装基础依赖
 python3 -m pip install fastapi uvicorn python-multipart av numpy scipy librosa onnxruntime mido soundfile soxr pytest httpx
@@ -48,7 +48,7 @@ python3 run.py
 ## 运行测试
 
 ```bash
-cd tabcraft
+cd TabCraft
 pytest -v
 ```
 
